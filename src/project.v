@@ -8,7 +8,7 @@ module tt_um_astrok_micro_chiptune (
 );
     localparam VIBRATO = 2'd1, ARPEGGIO = 2'd2, LASER = 2'd3;
 
-    // Two stages per input for switches external to the project clock.
+
     (* async_reg = "true" *) reg [7:0] controls_meta, controls;
     always @(posedge clk) begin
         if (!rst_n) begin
@@ -27,7 +27,7 @@ module tt_um_astrok_micro_chiptune (
     reg [1:0] last_mode;
     reg [11:0] effect_timer;
     reg [3:0] step;
-    // All speeds share one counter. Each faster speed ignores another MSB.
+
     wire effect_tick = (&effect_timer[8:0]) &&
         (effect_timer[9]  || rate == 3) &&
         (effect_timer[10] || rate[1]) &&
@@ -45,7 +45,6 @@ module tt_um_astrok_micro_chiptune (
         end
     end
 
-    // Half-period in 64 kHz clocks. The fifth has its own rounded tuning.
     wire fifth = mode == ARPEGGIO && step[2];
     reg [6:0] half_period;
     always @* begin
@@ -63,7 +62,7 @@ module tt_um_astrok_micro_chiptune (
 
     wire octave = mode == LASER || (mode == ARPEGGIO && step[3:2] == 2);
     wire [6:0] base = octave ? {1'b0, half_period[6:1]} : half_period;
-    // Store the offset minus one so the reload counts through zero.
+
     reg [6:0] adjustment;
     always @* begin
         adjustment = -7'd1;
@@ -96,7 +95,7 @@ module tt_um_astrok_micro_chiptune (
         end
     end
 
-    assign uo_out = {6'b0, audio_bit, audio_bit}; // [1] scope, [0] audio
+    assign uo_out = {6'b0, audio_bit, audio_bit}; 
 endmodule
 
 `default_nettype wire
