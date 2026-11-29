@@ -6,7 +6,7 @@ module tt_um_astrok_micro_chiptune (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out
 );
-    localparam TONE = 2'd0, VIBRATO = 2'd1, ARPEGGIO = 2'd2, LASER = 2'd3;
+    localparam VIBRATO = 2'd1, ARPEGGIO = 2'd2, LASER = 2'd3;
 
     // Two stages per input for switches external to the project clock.
     (* async_reg = "true" *) reg [7:0] controls_meta, controls;
