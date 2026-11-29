@@ -1,37 +1,42 @@
 # Micro Chiptune
 
-Sintetizador monofónico de onda cuadrada para un micro tile de Tiny Tapeout SKY130. Un divisor programable genera ocho notas de la escala de do mayor. Un segundo contador modifica el divisor mientras tocas para producir vibrato, arpegio o un barrido láser. El reloj nominal es de **64 kHz**.
+![Micro Chiptune cover featuring a green square wave on an oscilloscope](cover.png)
 
-## Primera nota
+Micro Chiptune is a single-voice square-wave synthesizer for a Tiny Tapeout SKY130 micro tile. It plays eight notes from C4 to C5 using a **64 kHz** clock. A programmable divider sets the pitch. A second counter varies the divider while a note is playing to produce vibrato, an arpeggio, or a descending laser sweep.
 
-Aplica el reloj, deja las entradas en cero y mantén `rst_n` en cero al menos tres flancos ascendentes. Libera el reset y escribe **0x85** en `ui_in`. Eso activa La4 en modo fijo. En `uo_out[1]` debes ver una onda cuadrada de **438.36 Hz**. La salida de audio `uo_out[0]` entrega la misma señal. Baja el bit 7 para silenciarla.
+## Play your first note
 
-| Entrada | Función |
+1. Apply a 64 kHz clock, set `ui_in` to zero, and hold `rst_n` low for at least three rising clock edges.
+2. Release reset and set `ui_in` to **0x85** to play a steady A4.
+3. Probe `uo_out[1]` with an oscilloscope. You should see a **438.36 Hz** square wave. The audio output on `uo_out[0]` carries the same signal.
+4. Clear bit 7 to mute the output. Set it again to retrigger the note.
+
+| Input | Control |
 | --- | --- |
-| `ui_in[2:0]` | Nota. De 000 a 111 se eligen Do4, Re4, Mi4, Fa4, Sol4, La4, Si4 y Do5. |
-| `ui_in[4:3]` | 00 fijo, 01 vibrato, 10 arpegio, 11 láser. |
-| `ui_in[6:5]` | 00 lento a 11 rápido. Cada incremento duplica la velocidad del efecto. |
-| `ui_in[7]` | Gate. Sube para tocar y baja para silenciar o volver a disparar. |
+| `ui_in[2:0]` | Selects C4, D4, E4, F4, G4, A4, B4, or C5, in order from `000` to `111`. |
+| `ui_in[4:3]` | Selects the effect. `00` = steady tone, `01` = vibrato, `10` = arpeggio, `11` = laser sweep. |
+| `ui_in[6:5]` | Sets the effect speed from `00` (slowest) to `11` (fastest). Each step doubles the rate. |
+| `ui_in[7]` | Active-high gate. Hold high to play. Pull low and then high to retrigger. |
 
-## Demo de siete segundos
+## Seven-second audio demo
 
-| Tiempo | Sonido |
+| Time | Sound |
 | --- | --- |
-| 0.00–1.00 s | Do4 fijo |
-| 1.25–2.75 s | La4 con vibrato |
-| 3.00–5.00 s | Arpegio de Do, Sol, Do agudo, Sol |
-| 5.25–6.25 s | Láser lento sobre Do |
-| 6.375–6.875 s | Láser rápido sobre Sol |
+| 0.00–1.00 s | Steady C4 |
+| 1.25–2.75 s | A4 with vibrato |
+| 3.00–5.00 s | C4–G4–C5–G4 arpeggio |
+| 5.25–6.25 s | Slow laser sweep with C4 selected |
+| 6.375–6.875 s | Fast laser sweep with G4 selected |
 
-El WAV se toma de `uo_out[0]` en simulación y se elimina la componente de continua para escucharlo. Puedes regenerarlo con Python 3 e Icarus Verilog.
+To generate `Micro_Chiptune_Demo.wav`, run the following command with Python 3 and Icarus Verilog installed. The script samples `uo_out[0]` in simulation and removes the DC component for playback.
 
 ```sh
 python3 tools/render_demo.py
 ```
 
-## Verificación
+## Verification
 
-Para correr las pruebas con Icarus Verilog, GNU Make y Python 3:
+Run the tests with Icarus Verilog, GNU Make, and Python 3.
 
 ```sh
 python3 -m venv .venv
@@ -42,12 +47,14 @@ make
 python -m cocotb_tools.check_results results.xml
 ```
 
-Las pruebas miden la duración de los pulsos desde los pines, comprueban las ocho notas y recorren las cuatro velocidades de cada efecto sobre Do4. También prueban el reset, el silencio, el redisparo y los cambios de controles durante la reproducción.
+The tests measure pulse widths at the output pins for all eight notes and check each effect at all four speeds with C4 selected. They also exercise reset, mute, retriggering, and control changes during playback. The same tests passed on the RTL and the synthesized netlist using functional models derived from Liberty. The netlist simulation excludes interconnect delays.
 
-Las mismas pruebas pasaron en el RTL y en la netlist sintetizada con modelos funcionales derivados de Liberty, sin retardos de interconexión.
+## Synthesis and physical design
 
-La síntesis preliminar con Yosys 0.71 y celdas `sky130_fd_sc_hd` a TT, 25 °C y 1.8 V produjo **203 celdas**, incluidos **42 flip-flops**, con **1833.008 µm²** de área de celdas. La medición precede a colocación y ruteo. Los workflows de GDS, precheck y pruebas están configurados como en el proyecto XY Spirograph del mismo shuttle. El cierre físico y el precheck del micro tile quedan pendientes.
+Preliminary synthesis with Yosys 0.71 and the `sky130_fd_sc_hd` library at the typical process corner, 25 °C, and 1.8 V produced **203 standard cells**, including **42 flip-flops**. Their combined area before placement and routing was **1,833.008 µm²**.
 
-La guía de hardware en inglés está en [docs/info.md](docs/info.md). El módulo superior está en [src/project.v](src/project.v).
+The GDS, precheck, and test workflows follow the configuration used by the XY Spirograph project for the same shuttle. Physical closure and the Tiny Tapeout micro tile precheck are pending.
 
-Para reproducir la estimación de área, coloca la biblioteca de temporización [sky130hd.lib](https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts/blob/master/flow/platforms/sky130hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib) en la raíz del proyecto con el nombre `sky130hd.lib`. Desde esa carpeta ejecuta `yosys -s tools/area.ys`.
+To reproduce the area estimate, save the [SKY130 HD timing library](https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts/blob/master/flow/platforms/sky130hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib) as `sky130hd.lib` in the project root and run `yosys -s tools/area.ys` from that directory.
+
+See the [hardware guide](docs/info.md) for wiring and the [top-level Verilog module](src/project.v) for the implementation.
