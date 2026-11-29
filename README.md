@@ -1,42 +1,53 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
+# Micro Chiptune
 
-# Tiny Tapeout Verilog Project Template
+Sintetizador monofónico de onda cuadrada para un micro tile de Tiny Tapeout SKY130. Un divisor programable genera ocho notas de la escala de do mayor. Un segundo contador modifica el divisor mientras tocas para producir vibrato, arpegio o un barrido láser. El reloj nominal es de **64 kHz**.
 
-- [Read the documentation for project](docs/info.md)
+## Primera nota
 
-## What is Tiny Tapeout?
+Aplica el reloj, deja las entradas en cero y mantén `rst_n` en cero al menos tres flancos ascendentes. Libera el reset y escribe **0x85** en `ui_in`. Eso activa La4 en modo fijo. En `uo_out[1]` debes ver una onda cuadrada de **438.36 Hz**. La salida de audio `uo_out[0]` entrega la misma señal. Baja el bit 7 para silenciarla.
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
+| Entrada | Función |
+| --- | --- |
+| `ui_in[2:0]` | Nota. De 000 a 111 se eligen Do4, Re4, Mi4, Fa4, Sol4, La4, Si4 y Do5. |
+| `ui_in[4:3]` | 00 fijo, 01 vibrato, 10 arpegio, 11 láser. |
+| `ui_in[6:5]` | 00 lento a 11 rápido. Cada incremento duplica la velocidad del efecto. |
+| `ui_in[7]` | Gate. Sube para tocar y baja para silenciar o volver a disparar. |
 
-To learn more and get started, visit https://tinytapeout.com.
+## Demo de siete segundos
 
-## Set up your Verilog project
+| Tiempo | Sonido |
+| --- | --- |
+| 0.00–1.00 s | Do4 fijo |
+| 1.25–2.75 s | La4 con vibrato |
+| 3.00–5.00 s | Arpegio de Do, Sol, Do agudo, Sol |
+| 5.25–6.25 s | Láser lento sobre Do |
+| 6.375–6.875 s | Láser rápido sobre Sol |
 
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
+El WAV se toma de `uo_out[0]` en simulación y se elimina la componente de continua para escucharlo. Puedes regenerarlo con Python 3 e Icarus Verilog.
 
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
+```sh
+python3 tools/render_demo.py
+```
 
-## Enable GitHub actions to build the results page
+## Verificación
 
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
+Para correr las pruebas con Icarus Verilog, GNU Make y Python 3:
 
-## Resources
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r test/requirements.txt
+cd test
+make
+python -m cocotb_tools.check_results results.xml
+```
 
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
+Las pruebas miden la duración de los pulsos desde los pines, comprueban las ocho notas y recorren las cuatro velocidades de cada efecto sobre Do4. También prueban el reset, el silencio, el redisparo y los cambios de controles durante la reproducción.
 
-## What next?
+Las mismas pruebas pasaron en el RTL y en la netlist sintetizada con modelos funcionales derivados de Liberty, sin retardos de interconexión.
 
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+La síntesis preliminar con Yosys 0.71 y celdas `sky130_fd_sc_hd` a TT, 25 °C y 1.8 V produjo **203 celdas**, incluidos **42 flip-flops**, con **1833.008 µm²** de área de celdas. La medición precede a colocación y ruteo. Los workflows de GDS, precheck y pruebas están configurados como en el proyecto XY Spirograph del mismo shuttle. El cierre físico y el precheck del micro tile quedan pendientes.
+
+La guía de hardware en inglés está en [docs/info.md](docs/info.md). El módulo superior está en [src/project.v](src/project.v).
+
+Para reproducir la estimación de área, coloca la biblioteca de temporización [sky130hd.lib](https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts/blob/master/flow/platforms/sky130hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib) en la raíz del proyecto con el nombre `sky130hd.lib`. Desde esa carpeta ejecuta `yosys -s tools/area.ys`.
