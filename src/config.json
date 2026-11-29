@@ -42,6 +42,7 @@
   "RUN_KLAYOUT_DRC": 0,
 
   "//": "Don't put clock buffers on the outputs",
+  "DESIGN_REPAIR_BUFFER_INPUT_PORTS": 0,
   "DESIGN_REPAIR_BUFFER_OUTPUT_PORTS": 0,
 
   "//": "Reduce wasted space",
